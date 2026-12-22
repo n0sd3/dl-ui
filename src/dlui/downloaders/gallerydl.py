@@ -310,6 +310,8 @@ class GalleryDl(Downloader):
 
         return [*argv, "-K", str(config)], read
 
+    quick_title = True
+
     async def find_title(
         self,
         url: str,
