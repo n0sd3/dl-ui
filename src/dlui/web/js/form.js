@@ -183,13 +183,14 @@ async function lookForCookies() {
   } catch { /* as they were */ }
 }
 
-const visible = (tool, spec) =>
-  Object.entries(spec.show_if).every(([k, allowed]) => allowed.includes(values[tool.id][k]));
+const visible = (tool, spec, vals = values[tool.id]) =>
+  Object.entries(spec.show_if).every(([k, allowed]) => allowed.includes(vals[k]));
 
-/** An option's control, its id under ``prefix`` (Settings' are its own). */
-function control(tool, spec, prefix = "opt") {
+/** An option's control, its id under ``prefix`` (Settings' and a download's own are theirs), as
+ * ``vals`` has it (the form's, by default). */
+function control(tool, spec, prefix = "opt", vals = values[tool.id]) {
   const id = `${prefix}-${tool.id}-${spec.key}`;
-  const v = values[tool.id][spec.key];
+  const v = vals[spec.key];
   const title = spec.help ? ` title="${esc(spec.help)}"` : "";
   const data = `data-tool="${esc(tool.id)}" data-key="${esc(spec.key)}" data-type="${spec.type}"`;
   if (spec.type === "bool") {
@@ -209,6 +210,20 @@ function control(tool, spec, prefix = "opt") {
       value="${esc(v)}" placeholder="${esc(spec.placeholder)}" autocapitalize="off" autocorrect="off"></div>`;
 }
 
+/** Options' controls, in their order: a group's (toggles) on a line of its own, after its name
+ * ("Embed: Subtitles Metadata Thumbnail"). */
+function controls(tool, specs, prefix = "opt", vals = values[tool.id]) {
+  const drawn = new Set();
+  return specs.map((spec) => {
+    if (!spec.group) return control(tool, spec, prefix, vals);
+    if (drawn.has(spec.group)) return "";
+    drawn.add(spec.group);
+    const members = specs.filter((o) => o.group === spec.group).map((o) => control(tool, o, prefix, vals)).join("");
+    return `<div class="opt-line" role="group" aria-label="${esc(spec.group)}"><span class="opt-line-name">${
+      esc(spec.group)}:</span>${members}</div>`;
+  }).join("");
+}
+
 /** Tools whose options are shown: the chosen one, or (Auto) the detected ones, then those that
  * only take links over if they're web pages. */
 function shownTools() {
@@ -222,7 +237,7 @@ function renderOptions() {
   shownKey = tools.map((t) => t.id).join(",");
   $("#tool-options").innerHTML = tools.map((t) => {
     const [essentials, advanced] = [false, true].map((adv) =>
-      t.options.filter((o) => o.advanced === adv && visible(t, o)).map((o) => control(t, o)).join(""));
+      controls(t, t.options.filter((o) => o.advanced === adv && visible(t, o))));
     const open = expanded.has(t.id);
     // Folded, it says how many of them aren't as they'd be by default
     const changed = t.options.filter((o) => o.advanced && visible(t, o) && values[t.id][o.key] !== o.default).length;
@@ -266,7 +281,7 @@ function applyCounts() {
     unsure.classList.toggle("d-none", !theirs.length);
   }
   // A file name only makes sense for a single curl download.
-  const filename = document.querySelector('[data-tool="curl"][data-key="filename"]');
+  const filename = $("#tool-options").querySelector('[data-tool="curl"][data-key="filename"]');
   if (filename) {
     filename.disabled = links.curl?.length > 1;
     filename.placeholder = links.curl?.length > 1 ? "auto (several links)" : "auto";
@@ -277,16 +292,19 @@ function applyCounts() {
 
 // --- Settings: each tool's options as the form starts with them (as remembered) ----------------
 
+/** A tool's options as ``vals`` has them (all shown, essentials first): their controls, ids under
+ * ``prefix``; with ``own``, the links' own too (a download's). */
+export function optionControls(tool, vals, prefix, own = true) {
+  const shown = tool.options.filter((o) => (own || !o.per_link) && visible(tool, o, vals));
+  return controls(tool, [...shown.filter((o) => !o.advanced), ...shown.filter((o) => o.advanced)], prefix, vals);
+}
+
 /** A tool's options that are remembered (not the links' own), essentials first, each one's control
  * (its id under ``prefix``), and how many of them aren't as they'd be by default. */
 export function toolDefaults(tool, prefix) {
   if (!values[tool.id]) initValues(); // (a tool new to the form)
-  const shown = tool.options.filter((o) => !o.per_link && visible(tool, o));
-  const ordered = [...shown.filter((o) => !o.advanced), ...shown.filter((o) => o.advanced)];
-  return {
-    html: ordered.map((o) => control(tool, o, prefix)).join(""),
-    changed: shown.filter((o) => values[tool.id][o.key] !== o.default).length,
-  };
+  const changed = tool.options.filter((o) => !o.per_link && visible(tool, o) && values[tool.id][o.key] !== o.default);
+  return { html: optionControls(tool, values[tool.id], prefix, false), changed: changed.length };
 }
 
 /** One of a tool's options, set in Settings: the form's too, remembered. */
