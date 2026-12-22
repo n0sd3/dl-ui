@@ -42,6 +42,8 @@ from dlui.proxies import remote_dns
 from dlui.queue import JobManager
 from dlui.serverlog import ServerLog
 from dlui.services import Services
+from dlui.shortcut import message as shortcut_message
+from dlui.shortcut import router as shortcut_router
 from dlui.store import Store
 from dlui.trash import Trash
 from dlui.upstream import Upstream
@@ -122,7 +124,9 @@ class BasePath:
 # What's sent as it is, never compressed: the downloads' files (as the viewer shows them, or a tab
 # does), and their pictures and clips. Most are compressed already (gzip spends some 20 s of CPU on
 # a GiB of a PDF, say), and viewing is to take as little as can be from downloading.
-AS_IS = re.compile(r"/api/(?:files/|thumbs/|clips/|jobs/[^/]+/items/\d+/(?:file|thumb|preview/))")
+AS_IS = re.compile(
+    r"/api/(?:shortcut/get/|files/|thumbs/|clips/|jobs/[^/]+/items/\d+/(?:file|thumb|preview/))"
+)
 
 
 class GZipSome(GZipMiddleware):
@@ -338,6 +342,8 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
             services: Services = request.app.state.services
             principal = await services.auth.authenticate(request.headers, request.cookies)
             if principal is None:
+                if path == "/api/shortcut" and request.method == "POST":  # (the phone shows it)
+                    return JSONResponse(shortcut_message("Chave incorreta: gere o atalho de novo."))
                 return JSONResponse({"detail": "Not signed in"}, status_code=401)
             request.state.principal = principal
 
@@ -355,6 +361,7 @@ def create_app(settings: Settings | None = None, registry: Registry | None = Non
         return response
 
     app.include_router(router)
+    app.include_router(shortcut_router)
 
     def page(name: str, request: Request) -> HTMLResponse:
         # A <base href> makes every relative URL in a page (scripts, API calls, the

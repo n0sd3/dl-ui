@@ -239,6 +239,7 @@ class YtDlp(Downloader):
         "embed": ("embed_metadata", "embed_thumbnail"),
         "sponsorblock": ("cut_sponsor",),
     }
+    plugins_of = "ytdlp"  # whose plugins it loads, and leaves out
     sized_by = frozenset({"quality", "container"})  # (the format chosen: -S)
 
     def score(self, url: str) -> int:
@@ -262,7 +263,7 @@ class YtDlp(Downloader):
         # error to yt-dlp.
         plugins = ctx.config_dir / "yt-dlp" / "plugins"
         if plugins.is_dir():
-            given = given_plugins(self.id, plugins, plugin_entries, ctx.config_dir)
+            given = given_plugins(self.plugins_of, plugins, plugin_entries, ctx.config_dir)
             argv += ["--plugin-dirs", str(given)]
         # The profile's proxy ("": Direct), in a config file of its own (a command line is
         # anyone's to read). yt-dlp takes its config files' options last to first, then

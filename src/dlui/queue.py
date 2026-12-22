@@ -1331,14 +1331,14 @@ class JobManager:
         def look() -> tuple[list[str], list[str], set[tuple[str, str]]]:
             sites = [site_label(job.url) for job in jobs]
             keys = [same_key(job.url) for job in jobs]
-            return sites, keys, {(same_key(j.url), j.tool) for j in unfinished}
+            return sites, keys, {(same_key(j.url), j.tool, self._variant(j)) for j in unfinished}
 
         sites, keys, busy = await asyncio.to_thread(look)
         kept = []
         for job, site, key in zip(jobs, sites, keys, strict=True):
             job.site = site
-            if (key, job.tool) not in busy:
-                busy.add((key, job.tool))
+            if (which := (key, job.tool, self._variant(job))) not in busy:
+                busy.add(which)
                 kept.append(job)
         jobs = kept
         if not jobs:
@@ -1353,6 +1353,9 @@ class JobManager:
         self._wakeup.set()
         return jobs
 
+    def _variant(self, job: Job) -> str:
+        return self.registry.get(job.tool).variant(job.options) if job.tool in self.registry else ""
+
     async def _unfinished_jobs(self, but: str = "") -> list[Job]:
         """The jobs that aren't finished: no two jobs may get the same link with the same
         tool at once, since they would write the same files."""
@@ -1361,8 +1364,12 @@ class JobManager:
     async def _check_unfinished(self, job: Job) -> None:
         others = await self._unfinished_jobs(but=job.id)
         key = await asyncio.to_thread(same_key, job.url)
+        variant = self._variant(job)
         clash = await asyncio.to_thread(
-            lambda: any(j.tool == job.tool and same_key(j.url) == key for j in others)
+            lambda: any(
+                j.tool == job.tool and self._variant(j) == variant and same_key(j.url) == key
+                for j in others
+            )
         )
         if clash:
             raise JobError("This link is in the queue already, with the same tool")

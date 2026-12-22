@@ -211,3 +211,15 @@ Errors answer JSON, such as `{"detail": "No such job"}`:
 | `422` | something in the request is wrong; `detail` says what (a list, for a field of the wrong type, or JSON that doesn't parse or holds text that isn't Unicode: a lone surrogate) |
 | `429` | too many failed sign-ins: try again later |
 | `503` | dl-ui can't use its database just now (a full disk, say) |
+
+## iPhone shortcut
+
+A small protocol for a "share to download" iOS shortcut, under `/api/shortcut`. It takes an API token like the rest of the API (`Authorization: Bearer …`). Its menus and messages are in Portuguese.
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/shortcut` | looks a shared link up (a form: `text`, and `opt`, JSON with `show_menu` and `ask_format`) and answers a menu; nothing is downloaded |
+| `GET /api/shortcut/wait/{token}` | queues the item chosen, and says `wait`, `ok` or `erro` |
+| `GET /api/shortcut/get/{token}` | sends its file; breaks the answer off if there's none |
+
+Downloads are jobs of the queue (the `shortcut` tool), kept in `atalho/<site>/` in the download folder: video as H.264 and AAC in MP4, photos as JPEG. A `cookies.txt` in `/config/cookies` is used where it's there.

@@ -222,6 +222,7 @@ def tools_jail(ctx: RunContext, what: str, **kwargs) -> Jail:
     where the job's profile lets them (``pinned``)."""
     config = {
         "ytdlp": ("yt-dlp",),
+        "shortcut": ("yt-dlp",),
         "gallerydl": ("gallery-dl", "yt-dlp"),  # (it can hand videos to yt-dlp)
         "curl": ("curl",),
         "megatools": ("megatools",),

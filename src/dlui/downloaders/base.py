@@ -622,6 +622,11 @@ class Downloader:
     def parse_version(self, first_line: str) -> str:
         return first_line.strip()
 
+    def variant(self, options: dict[str, Any]) -> str:
+        """What of its link a job downloads, where a tool's options say: jobs of one link may be
+        in the queue at once if these differ (their files do)."""
+        return ""
+
     def describe(self) -> dict[str, Any]:
         return {
             "id": self.id,
