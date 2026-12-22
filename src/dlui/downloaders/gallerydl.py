@@ -104,6 +104,16 @@ class GalleryDl(Downloader):
     )
     options = (
         OptionSpec(
+            "password",
+            "Password",
+            "text",
+            "",
+            help="A protected folder's or album's (Gofile, Koofr, Filester, Chevereto sites)",
+            advanced=True,
+            per_link=True,
+            secret=True,
+        ),
+        OptionSpec(
             "rate_limit",
             "Max speed",
             "text",
@@ -116,6 +126,7 @@ class GalleryDl(Downloader):
     # Which of its files: those chosen in its file picker (all, videos too, unless chosen
     # otherwise); a file already on disk isn't downloaded again (gallery-dl's own way).
     retired = {"range": (), "images_only": (), "archive": ()}
+    lists_by = frozenset({"password"})  # (a protected folder's files: listed with it)
 
     def score(self, url: str) -> int:
         return 80 if gallerydl_category(url) else 0
@@ -180,6 +191,10 @@ class GalleryDl(Downloader):
         raw = {"proxy": proxy or "", "geo_verification_proxy": proxy or ""}
         settings = {"proxy": proxy, "downloader": {"ytdl": {"raw-options": raw}}}
         argv += ["-c", Secret("proxy.json", json.dumps(settings))]
+        # A protected folder's password, as --password gives it (top-level: it beats any
+        # extractor's), in a file of its own too
+        if password := options.get("password"):
+            argv += ["-c", Secret("password.json", json.dumps({"password": password}))]
         ytdl = {}
         if ctx.user_agent:
             ytdl["http_headers"] = json.dumps({"User-Agent": ctx.user_agent})
